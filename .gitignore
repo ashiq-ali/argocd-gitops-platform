@@ -1,0 +1,28 @@
+# Secrets — never commit real credentials
+notifications/slack-secret.yaml
+*-secret.yaml
+*.secret.yaml
+secrets/
+.env
+.env.*
+
+# Kubeconfig
+kubeconfig
+*.kubeconfig
+
+# Helm
+charts/
+*.tgz
+
+# Kustomize
+kustomization.yaml.lock
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

@@ -1,0 +1,48 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: platform
+  source:
+    repoURL: https://argoproj.github.io/argo-helm
+    chart: argo-cd
+    targetRevision: 6.7.11
+    helm:
+      valuesObject:
+        global:
+          domain: argocd.example.com
+        server:
+          replicas: 2
+          ingress:
+            enabled: true
+            ingressClassName: nginx
+            annotations:
+              cert-manager.io/cluster-issuer: letsencrypt-prod
+            tls: true
+        applicationSet:
+          replicaCount: 2
+        configs:
+          params:
+            server.insecure: false
+          rbac:
+            policy.csv: |
+              p, role:platform-admin, applications, *, */*, allow
+              p, role:platform-admin, clusters,      *, *, allow
+              p, role:platform-admin, repositories,  *, *, allow
+              p, role:developer,      applications,  get,  */*, allow
+              p, role:developer,      applications,  sync, */*, allow
+              g, platform-admins, role:platform-admin
+              g, developers,      role:developer
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

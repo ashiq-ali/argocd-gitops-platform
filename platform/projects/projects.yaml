@@ -1,0 +1,128 @@
+---
+# platform project — owns cert-manager, ingress-nginx, argocd itself
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  description: Platform infrastructure components
+  sourceRepos:
+    - https://github.com/ashiq-ali/argocd-gitops-platform
+    - https://charts.jetstack.io
+    - https://kubernetes.github.io/ingress-nginx
+    - https://argoproj.github.io/argo-helm
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: argocd
+    - server: https://kubernetes.default.svc
+      namespace: cert-manager
+    - server: https://kubernetes.default.svc
+      namespace: ingress-nginx
+  clusterResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  roles:
+    - name: platform-admin
+      policies:
+        - p, proj:platform:platform-admin, applications, *, platform/*, allow
+      groups:
+        - platform-admins
+
+---
+# dev project — developer workloads, auto-sync
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: dev
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  description: Development environment workloads
+  sourceRepos:
+    - https://github.com/ashiq-ali/argocd-gitops-platform
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: dev-*
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+  roles:
+    - name: developer
+      policies:
+        - p, proj:dev:developer, applications, get,  dev/*, allow
+        - p, proj:dev:developer, applications, sync, dev/*, allow
+      groups:
+        - developers
+
+---
+# staging project — auto-sync with retry
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: staging
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  description: Staging environment workloads
+  sourceRepos:
+    - https://github.com/ashiq-ali/argocd-gitops-platform
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: staging-*
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+  roles:
+    - name: developer
+      policies:
+        - p, proj:staging:developer, applications, get,  staging/*, allow
+        - p, proj:staging:developer, applications, sync, staging/*, allow
+      groups:
+        - developers
+
+---
+# prod project — manual sync only, stricter permissions
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: prod
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  description: Production environment workloads — manual sync required
+  sourceRepos:
+    - https://github.com/ashiq-ali/argocd-gitops-platform
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: prod-*
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+  # Orphaned resource monitoring — alert on unmanaged resources in prod
+  orphanedResources:
+    warn: true
+  roles:
+    - name: prod-deployer
+      policies:
+        - p, proj:prod:prod-deployer, applications, get,  prod/*, allow
+        - p, proj:prod:prod-deployer, applications, sync, prod/*, allow
+      groups:
+        - platform-admins

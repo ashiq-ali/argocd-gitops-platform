@@ -1,0 +1,42 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: staging-apps
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: https://github.com/ashiq-ali/argocd-gitops-platform
+        revision: main
+        directories:
+          - path: workloads/staging/*
+  template:
+    metadata:
+      name: "staging-{{.path.basename}}"
+      annotations:
+        argocd.argoproj.io/sync-wave: "5"
+    spec:
+      project: staging
+      source:
+        repoURL: https://github.com/ashiq-ali/argocd-gitops-platform
+        targetRevision: main
+        path: "{{.path.path}}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "staging-{{.path.basename}}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+        retry:
+          limit: 3
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 3m

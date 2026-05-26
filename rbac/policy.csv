@@ -1,0 +1,46 @@
+# ArgoCD RBAC Policy
+# Format: p, <role>, <resource>, <action>, <appproject>/<object>, <allow|deny>
+#         g, <subject>, <role>
+#
+# Roles
+# ─────────────────────────────────────────────────────────────────────────────
+
+# platform-admin: full control across all projects and resources
+p, role:platform-admin, applications,  *,      */*, allow
+p, role:platform-admin, applicationsets, *,    */*, allow
+p, role:platform-admin, clusters,       *,     *,   allow
+p, role:platform-admin, repositories,   *,     *,   allow
+p, role:platform-admin, accounts,       *,     *,   allow
+p, role:platform-admin, certificates,   *,     *,   allow
+p, role:platform-admin, gpgkeys,        *,     *,   allow
+p, role:platform-admin, projects,       *,     *,   allow
+p, role:platform-admin, logs,           get,   */*, allow
+p, role:platform-admin, exec,           create,*/*, allow
+
+# developer: read + sync access to dev and staging projects; read-only in prod
+p, role:developer, applications, get,    dev/*,     allow
+p, role:developer, applications, sync,   dev/*,     allow
+p, role:developer, applications, get,    staging/*, allow
+p, role:developer, applications, sync,   staging/*, allow
+p, role:developer, applications, get,    prod/*,    allow
+p, role:developer, applications, sync,   prod/*,    deny
+p, role:developer, logs,         get,    dev/*,     allow
+p, role:developer, logs,         get,    staging/*, allow
+p, role:developer, logs,         get,    prod/*,    allow
+
+# readonly: view any application, no mutations
+p, role:readonly, applications, get, */*, allow
+p, role:readonly, clusters,     get, *,   allow
+p, role:readonly, repositories, get, *,   allow
+p, role:readonly, projects,     get, *,   allow
+
+# prod-deployer: can sync prod apps (used by CI for promotion workflows)
+p, role:prod-deployer, applications, get,  prod/*, allow
+p, role:prod-deployer, applications, sync, prod/*, allow
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Group → Role bindings (bind your SSO groups here)
+# ─────────────────────────────────────────────────────────────────────────────
+g, platform-admins, role:platform-admin
+g, developers,      role:developer
+g, readers,         role:readonly
